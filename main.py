@@ -32,19 +32,22 @@ def load_images():
         img = pygame.image.load(f"images/{piece}.png")
         IMAGES[piece] = pygame.transform.scale(img, (SQUARE_SIZE, SQUARE_SIZE))
 
-def draw_board(selected_square):
-    """Draws the background squares and highlights the selected one."""
+def draw_board():
+    """Draws the background squares."""
     for row in range(ROWS):
         for col in range(COLS):
-            # Convert row/col to python-chess square index to check if it's selected
-            chess_square = chess.square(col, 7 - row)
-            
-            if chess_square == selected_square:
-                color = HIGHLIGHT_COLOR
-            else:
-                color = LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE
-                
+            color = LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE
             pygame.draw.rect(screen, color, (col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
+
+def draw_highlight(selected_square):
+    """Draws a thick green border over the selected piece."""
+    if selected_square is not None:
+        # Convert chess index back to screen row and column
+        col = chess.square_file(selected_square)
+        row = 7 - chess.square_rank(selected_square)
+        
+        # Draw a thick green border directly on top of the square
+        pygame.draw.rect(screen, HIGHLIGHT_COLOR, (col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE), 5)            
 
 def draw_pieces():
     """Reads the chess board state and draws the pieces."""
@@ -97,7 +100,6 @@ while running:
                 move = chess.Move(selected_square, clicked_square)
                 
                 # Check if it's a special pawn promotion move
-                # (Moving a pawn to the last row requires converting it to a queen)
                 piece = board.piece_at(selected_square)
                 if piece and piece.piece_type == chess.PAWN:
                     if chess.square_rank(clicked_square) in [0, 7]:
@@ -107,16 +109,16 @@ while running:
                 if move in board.legal_moves:
                     board.push(move)
                     
-                    # Optional: Print game over status to terminal if the match ends
                     if board.is_game_over():
                         print(f"Game over! Result: {board.result()}")
                 
                 # Reset the selection after the move attempt
                 selected_square = None
                 
-    # Draw everything fresh each frame
-    draw_board(selected_square)
+    # Draw everything fresh each frame (Fix: removed selected_square from draw_board)
+    draw_board()
     draw_pieces()
+    draw_highlight(selected_square)
     pygame.display.flip()
 
 pygame.quit()
