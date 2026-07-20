@@ -13,52 +13,57 @@ SQUARE_SIZE = WIDTH // COLS
 # Colors
 LIGHT_SQUARE = (240, 217, 181)
 DARK_SQUARE = (181, 136, 99)
+HIGHLIGHT_COLOR = (130, 151, 105)  # Subtle green for selected square
 
 # Set up Display
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("My Pygame Chess Board")
+pygame.display.set_caption("Python Chess Game")
 
 # Initialize the Chess "Brains"
 board = chess.Board()
 
-# Dictionary to store our loaded images
+# Dictionary to store images
 IMAGES = {}
 
 def load_images():
     """Loads all 12 piece images into memory and resizes them to fit squares."""
     pieces = ['wP', 'wR', 'wN', 'wB', 'wQ', 'wK', 'bP', 'bR', 'bN', 'bB', 'bQ', 'bK']
     for piece in pieces:
-        # Load the image from the images folder
         img = pygame.image.load(f"images/{piece}.png")
-        # Scale it perfectly to match our square size
         IMAGES[piece] = pygame.transform.scale(img, (SQUARE_SIZE, SQUARE_SIZE))
 
-def draw_board():
-    """Draws the background board squares."""
+def draw_board(selected_square):
+    """Draws the background squares and highlights the selected one."""
     for row in range(ROWS):
         for col in range(COLS):
-            color = LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE
+            # Convert row/col to python-chess square index to check if it's selected
+            chess_square = chess.square(col, 7 - row)
+            
+            if chess_square == selected_square:
+                color = HIGHLIGHT_COLOR
+            else:
+                color = LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE
+                
             pygame.draw.rect(screen, color, (col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
 
 def draw_pieces():
-    """Reads the chess board state and draws the pieces on the correct squares."""
+    """Reads the chess board state and draws the pieces."""
     for square in chess.SQUARES:
         piece = board.piece_at(square)
         if piece is not None:
-            # python-chess counts squares differently (0 is a1 at bottom-left)
-            # We map its coordinate to Pygame's grid (0,0 is top-left)
             col = chess.square_file(square)
             row = 7 - chess.square_rank(square)
             
-            # Determine the image name (e.g., 'wP' for white pawn)
             color_prefix = 'w' if piece.color == chess.WHITE else 'b'
             piece_type = piece.symbol().upper()
             image_name = f"{color_prefix}{piece_type}"
             
-            # Draw the image onto the screen
             screen.blit(IMAGES[image_name], (col * SQUARE_SIZE, row * SQUARE_SIZE))
 
-# Load images once before entering the loop
+# Variables to keep track of user clicks
+selected_square = None  # Stores the square index if a piece is clicked
+
+# Load assets
 load_images()
 
 # Main Game Loop
@@ -68,13 +73,50 @@ while running:
         if event.type == pygame.QUIT:
             running = False
             
-    # 1. Clear and Draw Board Background
-    draw_board()
-    
-    # 2. Layer the Pieces on top
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            # Get the (x, y) coordinates of the mouse click
+            mouse_pos = pygame.mouse.get_pos()
+            
+            # Convert screen coordinates to board columns and rows
+            col = mouse_pos[0] // SQUARE_SIZE
+            row = mouse_pos[1] // SQUARE_SIZE
+            
+            # Map row and col to python-chess square indexing
+            clicked_square = chess.square(col, 7 - row)
+            
+            # First click: Player selects a piece
+            if selected_square is None:
+                piece = board.piece_at(clicked_square)
+                # Ensure they clicked a piece belonging to the active player
+                if piece is not None and piece.color == board.turn:
+                    selected_square = clicked_square
+            
+            # Second click: Player chooses where to move the piece
+            else:
+                # Create a move object from the first click to the second click
+                move = chess.Move(selected_square, clicked_square)
+                
+                # Check if it's a special pawn promotion move
+                # (Moving a pawn to the last row requires converting it to a queen)
+                piece = board.piece_at(selected_square)
+                if piece and piece.piece_type == chess.PAWN:
+                    if chess.square_rank(clicked_square) in [0, 7]:
+                        move.promotion = chess.QUEEN
+                
+                # If the move is legal, make it!
+                if move in board.legal_moves:
+                    board.push(move)
+                    
+                    # Optional: Print game over status to terminal if the match ends
+                    if board.is_game_over():
+                        print(f"Game over! Result: {board.result()}")
+                
+                # Reset the selection after the move attempt
+                selected_square = None
+                
+    # Draw everything fresh each frame
+    draw_board(selected_square)
     draw_pieces()
-    
-    # 3. Refresh Screen
     pygame.display.flip()
 
 pygame.quit()
