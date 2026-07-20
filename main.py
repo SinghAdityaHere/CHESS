@@ -1,5 +1,6 @@
 import pygame
 import sys
+import chess
 
 # Initialize Pygame
 pygame.init()
@@ -9,41 +10,72 @@ WIDTH, HEIGHT = 600, 600
 ROWS, COLS = 8, 8
 SQUARE_SIZE = WIDTH // COLS
 
-# Colors (RGB format)
-LIGHT_SQUARE = (240, 217, 181)  # Cream color
-DARK_SQUARE = (181, 136, 99)    # Brown color
+# Colors
+LIGHT_SQUARE = (240, 217, 181)
+DARK_SQUARE = (181, 136, 99)
 
-# Set up the window display
+# Set up Display
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("My Pygame Chess Board")
 
+# Initialize the Chess "Brains"
+board = chess.Board()
+
+# Dictionary to store our loaded images
+IMAGES = {}
+
+def load_images():
+    """Loads all 12 piece images into memory and resizes them to fit squares."""
+    pieces = ['wP', 'wR', 'wN', 'wB', 'wQ', 'wK', 'bP', 'bR', 'bN', 'bB', 'bQ', 'bK']
+    for piece in pieces:
+        # Load the image from the images folder
+        img = pygame.image.load(f"images/{piece}.png")
+        # Scale it perfectly to match our square size
+        IMAGES[piece] = pygame.transform.scale(img, (SQUARE_SIZE, SQUARE_SIZE))
+
 def draw_board():
-    """Draws the alternating light and dark squares on the screen."""
+    """Draws the background board squares."""
     for row in range(ROWS):
         for col in range(COLS):
-            # If row + col is even, it's a light square. If odd, it's dark.
-            if (row + col) % 2 == 0:
-                color = LIGHT_SQUARE
-            else:
-                color = DARK_SQUARE
-                
-            # Draw the square rectangle
+            color = LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE
             pygame.draw.rect(screen, color, (col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
+
+def draw_pieces():
+    """Reads the chess board state and draws the pieces on the correct squares."""
+    for square in chess.SQUARES:
+        piece = board.piece_at(square)
+        if piece is not None:
+            # python-chess counts squares differently (0 is a1 at bottom-left)
+            # We map its coordinate to Pygame's grid (0,0 is top-left)
+            col = chess.square_file(square)
+            row = 7 - chess.square_rank(square)
+            
+            # Determine the image name (e.g., 'wP' for white pawn)
+            color_prefix = 'w' if piece.color == chess.WHITE else 'b'
+            piece_type = piece.symbol().upper()
+            image_name = f"{color_prefix}{piece_type}"
+            
+            # Draw the image onto the screen
+            screen.blit(IMAGES[image_name], (col * SQUARE_SIZE, row * SQUARE_SIZE))
+
+# Load images once before entering the loop
+load_images()
 
 # Main Game Loop
 running = True
 while running:
-    # 1. Event Handling (Checks if you click the 'X' button to close the window)
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
             
-    # 2. Draw everything
+    # 1. Clear and Draw Board Background
     draw_board()
     
-    # 3. Refresh the screen display
+    # 2. Layer the Pieces on top
+    draw_pieces()
+    
+    # 3. Refresh Screen
     pygame.display.flip()
 
-# Clean up and close the program
 pygame.quit()
 sys.exit()
