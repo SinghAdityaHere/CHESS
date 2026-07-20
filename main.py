@@ -2,14 +2,15 @@ import pygame
 import sys
 import chess
 
-# Initialize Pygame
+# Initialize Pygame subsystems
 pygame.init()
-pygame.font.init()  # Initialize font subsystem
+pygame.font.init()
+pygame.mixer.init()  # Initialize the audio mixer
 
 # Game Constants
 BOARD_WIDTH, HEIGHT = 600, 600
-SIDEBAR_WIDTH = 250  # Space for the move log
-WIDTH = BOARD_WIDTH + SIDEBAR_WIDTH  # Total window width
+SIDEBAR_WIDTH = 250
+WIDTH = BOARD_WIDTH + SIDEBAR_WIDTH
 ROWS, COLS = 8, 8
 SQUARE_SIZE = BOARD_WIDTH // COLS
 
@@ -17,12 +18,12 @@ SQUARE_SIZE = BOARD_WIDTH // COLS
 LIGHT_SQUARE = (240, 217, 181)
 DARK_SQUARE = (181, 136, 99)
 HIGHLIGHT_COLOR = (130, 151, 105)
-SIDEBAR_COLOR = (50, 50, 50)       # Dark charcoal sidebar
-TEXT_COLOR = (240, 240, 240)        # Off-white text
+SIDEBAR_COLOR = (50, 50, 50)
+TEXT_COLOR = (240, 240, 240)
 
-# Set up Display (Wider to fit the sidebar)
+# Set up Display
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Python Chess Game with Move History")
+pygame.display.set_caption("Python Chess Game with Audio")
 
 # Set up Font
 FONT = pygame.font.SysFont("Arial", 18)
@@ -30,6 +31,13 @@ FONT = pygame.font.SysFont("Arial", 18)
 # Initialize the Chess "Brains"
 board = chess.Board()
 IMAGES = {}
+
+# Load Audio File
+try:
+    MOVE_SOUND = pygame.mixer.Sound("sounds/move.wav")
+except pygame.error:
+    print("Warning: 'sounds/move.wav' not found. Playing without audio.")
+    MOVE_SOUND = None
 
 def load_images():
     pieces = ['wP', 'wR', 'wN', 'wB', 'wQ', 'wK', 'bP', 'bR', 'bN', 'bB', 'bQ', 'bK']
@@ -61,27 +69,19 @@ def draw_pieces():
             screen.blit(IMAGES[image_name], (col * SQUARE_SIZE, row * SQUARE_SIZE))
 
 def draw_sidebar():
-    """Draws the sidebar background and lists the move log."""
-    # 1. Draw Sidebar Background
     pygame.draw.rect(screen, SIDEBAR_COLOR, (BOARD_WIDTH, 0, SIDEBAR_WIDTH, HEIGHT))
-    
-    # 2. Title Text
     title_surface = FONT.render("Move History", True, TEXT_COLOR)
     screen.blit(title_surface, (BOARD_WIDTH + 20, 20))
     
-    # 3. Generate Move List Text pairs (e.g., 1. e4 e5)
     moves = board.move_stack
-    temp_board = chess.Board()  # Temporary board to format moves into standard notation
+    temp_board = chess.Board()
     move_strings = []
     
     for i in range(0, len(moves), 2):
         move_num = (i // 2) + 1
-        
-        # Format White's move
         white_move_san = temp_board.san(moves[i])
         temp_board.push(moves[i])
         
-        # Format Black's move if it exists
         black_move_san = ""
         if i + 1 < len(moves):
             black_move_san = temp_board.san(moves[i+1])
@@ -89,7 +89,6 @@ def draw_sidebar():
             
         move_strings.append(f"{move_num}. {white_move_san} {black_move_san}")
     
-    # 4. Render the list items onto the sidebar (limit to recent 20 lines to avoid screen clipping)
     y_offset = 60
     for move_str in move_strings[-22:]:  
         text_surface = FONT.render(move_str, True, TEXT_COLOR)
@@ -110,7 +109,6 @@ while running:
         elif event.type == pygame.MOUSEBUTTONDOWN:
             mouse_pos = pygame.mouse.get_pos()
             
-            # Restrict click detection to just the board area
             if mouse_pos[0] < BOARD_WIDTH:
                 col = mouse_pos[0] // SQUARE_SIZE
                 row = mouse_pos[1] // SQUARE_SIZE
@@ -129,6 +127,11 @@ while running:
                     
                     if move in board.legal_moves:
                         board.push(move)
+                        
+                        # Play the sound effect if it loaded successfully
+                        if MOVE_SOUND:
+                            MOVE_SOUND.play()
+                            
                         if board.is_game_over():
                             print(f"Game over! Result: {board.result()}")
                     
@@ -138,7 +141,7 @@ while running:
     draw_board()
     draw_pieces()
     draw_highlight(selected_square)
-    draw_sidebar()  # Draw the new sidebar layer
+    draw_sidebar()
     
     pygame.display.flip()
 
